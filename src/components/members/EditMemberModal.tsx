@@ -39,8 +39,8 @@ export function EditMemberModal({
     full_name: initial.full_name,
     email: initial.email ?? '',
     phone: initial.phone ?? '',
+    birth_date: initial.birth_date ?? '',
     birth_year: initial.birth_year ? String(initial.birth_year) : '',
-    egn: initial.egn ?? '',
     height_cm: initial.height_cm ? String(initial.height_cm) : '',
     weight_kg: initial.weight_kg ? String(initial.weight_kg) : '',
     guardian_first_name: initial.guardian_first_name ?? '',
@@ -61,8 +61,8 @@ export function EditMemberModal({
           full_name: form.full_name.trim(),
           email: orNull(form.email),
           phone: orNull(form.phone),
-          birth_year: toInt(form.birth_year),
-          egn: orNull(form.egn),
+          birth_date: orNull(form.birth_date),
+          birth_year: form.birth_date ? Number(form.birth_date.slice(0, 4)) : toInt(form.birth_year),
           height_cm: toInt(form.height_cm),
           weight_kg: toInt(form.weight_kg),
           guardian_first_name: orNull(form.guardian_first_name),
@@ -122,12 +122,9 @@ export function EditMemberModal({
             <input type="email" maxLength={200} value={form.email} onChange={set('email')} className={fieldClass} />
           </Field>
         </div>
-        <Field label="ЕГН (personal number)">
-          <input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={form.egn} onChange={set('egn')} className={`${fieldClass} font-mono`} />
-        </Field>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="Birth year">
-            <input type="number" min={1930} max={new Date().getFullYear()} value={form.birth_year} onChange={set('birth_year')} className={fieldClass} />
+          <Field label="Date of birth">
+            <input type="date" min="1920-01-01" max={new Date().toISOString().slice(0, 10)} value={form.birth_date} onChange={set('birth_date')} className={fieldClass} />
           </Field>
           <Field label="Height cm">
             <input type="number" min={50} max={230} value={form.height_cm} onChange={set('height_cm')} className={fieldClass} />

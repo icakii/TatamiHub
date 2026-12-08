@@ -23,6 +23,7 @@ export interface Member {
   role: 'owner' | 'coach' | 'student'
   status: 'active' | 'trial' | 'paused' | 'left'
   birth_year: number | null
+  birth_date: string | null
   user_id: string | null
   group_id: string | null
   guardian_first_name: string | null
@@ -44,7 +45,7 @@ export function useMembers(clubId: string | undefined) {
       const { data, error } = await supabase
         .from('members')
         .select(
-          'id, full_name, email, phone, role, status, birth_year, user_id, group_id, guardian_first_name, guardian_last_name, guardian_phone, guardian_email, monthly_fee_cents, photo_path, egn, height_cm, weight_kg, belt:belts(id, rank, name_bg, name_en, color_hex, grade_bg)',
+          'id, full_name, email, phone, role, status, birth_year, birth_date, user_id, group_id, guardian_first_name, guardian_last_name, guardian_phone, guardian_email, monthly_fee_cents, photo_path, egn, height_cm, weight_kg, belt:belts(id, rank, name_bg, name_en, color_hex, grade_bg)',
         )
         .eq('club_id', clubId as string)
         .order('full_name')
@@ -92,7 +93,7 @@ export function useUpdateMember(clubId: string | undefined) {
         email: string | null
         phone: string | null
         birth_year: number | null
-        egn: string | null
+        birth_date: string | null
         height_cm: number | null
         weight_kg: number | null
       }>
