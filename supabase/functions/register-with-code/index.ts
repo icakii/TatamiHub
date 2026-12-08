@@ -236,7 +236,7 @@ Deno.serve(async (req) => {
   if (insertError) {
     if (createdNow) await admin.auth.admin.deleteUser(userId)
     const dup = insertError.code === '23505'
-    return json({ error: dup ? 'Ученик с това ЕГН вече е регистриран в клуба.' : insertError.message }, dup ? 409 : 500, cors)
+    return json({ error: dup ? 'Този ученик вече е регистриран в клуба.' : insertError.message }, dup ? 409 : 500, cors)
   }
 
   await admin
