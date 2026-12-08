@@ -22,6 +22,16 @@ function json(body: unknown, status: number, cors: Record<string, string>) {
 
 // Bulgarian ЕГН: date of birth in the first 6 digits (month +20 for the
 // 1800s, +40 for the 2000s) and a weighted checksum at the end.
+// A real date, not in the future, from 1920 on.
+function birthFromDate(value: string): Date | null {
+  const m = value.match(/^(d{4})-(d{2})-(d{2})$/)
+  if (!m) return null
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  if (d.getUTCMonth() !== Number(m[2]) - 1 || d.getUTCDate() !== Number(m[3])) return null
+  if (d.getUTCFullYear() < 1920 || d.getTime() > Date.now()) return null
+  return d
+}
+
 function egnBirth(egn: string): Date | null {
   if (!/^[0-9]{10}$/.test(egn)) return null
   const w = [2, 4, 8, 5, 10, 9, 7, 3, 6]
@@ -44,7 +54,8 @@ function egnBirth(egn: string): Date | null {
 
 interface StudentIn {
   full_name: string
-  egn: string
+  egn?: string
+  birth_date?: string
   phone?: string
 }
 
@@ -118,22 +129,28 @@ Deno.serve(async (req) => {
   if (!club || club.status === 'paused') return json({ error: 'Клубът не приема регистрации в момента.' }, 403, cors)
 
   // Students.
+  // Date of birth (YYYY-MM-DD). An ЕГН is still accepted from older app versions.
   const students = (Array.isArray(body.students) ? body.students : []).slice(0, 6).map((s) => ({
     full_name: str(s.full_name, 120),
     egn: str(s.egn, 10),
+    birth_date: str(s.birth_date, 10),
     phone: str(s.phone, 40),
   }))
   if (students.length === 0) return json({ error: 'Добави поне един ученик.' }, 400, cors)
   const births: Date[] = []
   for (const s of students) {
     if (s.full_name.length < 3 || !s.full_name.includes(' ')) return json({ error: `Напиши име и фамилия: ${s.full_name || '?'}` }, 400, cors)
-    const born = egnBirth(s.egn)
-    if (!born) return json({ error: `Невалидно ЕГН: ${s.full_name}` }, 400, cors)
+    const born = s.birth_date ? birthFromDate(s.birth_date) : egnBirth(s.egn)
+    if (!born) return json({ error: `Невалидна дата на раждане: ${s.full_name}` }, 400, cors)
     births.push(born)
   }
-  if (new Set(students.map((s) => s.egn)).size !== students.length) return json({ error: 'Едно и също ЕГН е въведено два пъти.' }, 400, cors)
-  const { data: taken } = await admin.from('members').select('egn').eq('club_id', clubId).in('egn', students.map((s) => s.egn))
-  if (taken?.length) return json({ error: 'Ученик с това ЕГН вече е регистриран в клуба. Ако е твоето дете, влез в своя профил.' }, 409, cors)
+  const isoDay = (d: Date) => d.toISOString().slice(0, 10)
+  const keys = students.map((s, i) => `${s.full_name.toLowerCase()}|${isoDay(births[i])}`)
+  if (new Set(keys).size !== keys.length) return json({ error: 'Един и същ ученик е въведен два пъти.' }, 400, cors)
+  // Already in the club: same name and date of birth.
+  const { data: sameDay } = await admin.from('members').select('full_name, birth_date').eq('club_id', clubId).in('birth_date', births.map(isoDay))
+  const known = new Set((sameDay ?? []).map((m) => `${String(m.full_name).toLowerCase()}|${m.birth_date}`))
+  if (keys.some((k) => known.has(k))) return json({ error: 'Този ученик вече е регистриран в клуба. Ако е твоето дете, влез в своя профил.' }, 409, cors)
 
   // Spam guard: at most 40 new students per club per hour.
   const since = new Date(Date.now() - 3600_000).toISOString()
@@ -144,6 +161,8 @@ Deno.serve(async (req) => {
   const role = body.role === 'student' ? 'student' : 'parent'
   let holder = { full_name: '', phone: '', email: '' }
   let createdNow = false
+  // An existing login (website, Hub, another club) that registered here with its password.
+  let joinedExisting = false
   if (!userId) {
     const a = body.account
     const email = str(a?.email, 200).toLowerCase()
@@ -154,7 +173,24 @@ Deno.serve(async (req) => {
     if (!PHONE.test(holder.phone)) return json({ error: 'Невалиден телефон.' }, 400, cors)
     if (holder.full_name.length < 3) return json({ error: 'Напиши своето име и фамилия.' }, 400, cors)
     const { data: existing } = await admin.rpc('auth_user_id_by_email', { p_email: email })
-    if (existing) return json({ error: 'Този имейл вече има профил. Влез и добави детето от Профил.' }, 409, cors)
+    if (existing) {
+      // The same email may already have a login from elsewhere (the Tatami
+      // website, the Hub, another club). With its password the registration
+      // joins this club on that login; without it, nothing is revealed.
+      const check = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } })
+      const { data: signedIn } = await check.auth.signInWithPassword({ email, password })
+      if (!signedIn?.user || signedIn.user.id !== existing) {
+        return json({ error: 'Този имейл вече има профил (например от tatamistudio.net или друг клуб). Въведи паролата му или използвай друг имейл.' }, 409, cors)
+      }
+      await check.auth.signOut({ scope: 'local' }).catch(() => {})
+      userId = existing as string
+      joinedExisting = true
+    }
+  }
+  if (!userId) {
+    const a = body.account
+    const email = str(a?.email, 200).toLowerCase()
+    const password = typeof a?.password === 'string' ? a.password : ''
     const { data: created, error } = await admin.auth.admin.createUser({
       email,
       password,
@@ -164,7 +200,7 @@ Deno.serve(async (req) => {
     if (error || !created.user) return json({ error: error?.message ?? 'Could not create the account' }, 400, cors)
     userId = created.user.id
     createdNow = true
-  } else {
+  } else if (!joinedExisting) {
     const { data: u } = await admin.auth.admin.getUserById(userId)
     holder = {
       full_name: (u.user?.user_metadata?.full_name as string) ?? '',
@@ -187,7 +223,8 @@ Deno.serve(async (req) => {
         role: 'student',
         status: 'active',
         full_name: s.full_name,
-        egn: s.egn,
+        egn: s.egn || null,
+        birth_date: isoDay(births[i]),
         birth_year: births[i].getUTCFullYear(),
         phone: role === 'student' ? holder.phone || s.phone || null : s.phone || null,
         email: role === 'student' ? holder.email || null : null,
