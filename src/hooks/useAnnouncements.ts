@@ -99,6 +99,8 @@ export function useSendAnnouncement(clubId: string | undefined) {
           })),
         )
         if (notifyError) throw notifyError
+        // Ring the phones that turned notifications on.
+        void supabase.functions.invoke('send-push', { body: { announcement_id: announcement.id } }).catch(() => {})
       }
 
       if (input.sendEmail) {

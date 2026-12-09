@@ -319,7 +319,7 @@ function EntryModal({ kind, onClose }: { kind: LedgerKind; onClose: () => void }
           </label>
           <label className="col-span-2">
             <span className={label}>Description</span>
-            <input maxLength={500} value={f.description} onChange={set('description')} className={input} placeholder={kind === 'expense' ? 'e.g. Render hosting, November' : 'e.g. Spartak build fee'} />
+            <input maxLength={500} value={f.description} onChange={set('description')} className={input} placeholder={kind === 'expense' ? 'e.g. Render hosting, November' : 'e.g. Club build fee'} />
           </label>
           <label className="col-span-2">
             <span className={label}>Receipt (photo or PDF, optional)</span>
