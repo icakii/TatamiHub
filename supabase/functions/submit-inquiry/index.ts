@@ -16,7 +16,7 @@ function json(body: unknown, status: number, cors: Record<string, string>) {
   })
 }
 
-const PLANS = ['site', 'club', 'club_pro', 'store', 'custom']
+const PLANS = ['site', 'club', 'club_pro', 'app', 'store', 'custom']
 const DOMAINS = ['subdomain', 'own', 'new']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

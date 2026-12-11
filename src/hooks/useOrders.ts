@@ -12,7 +12,7 @@ export interface Order {
   email: string
   phone: string | null
   club_name: string
-  plan: 'site' | 'club' | 'club_pro' | 'store' | 'custom'
+  plan: 'site' | 'club' | 'club_pro' | 'app' | 'store' | 'custom'
   city: string | null
   student_count: number | null
   domain_option: 'subdomain' | 'own' | 'new'
