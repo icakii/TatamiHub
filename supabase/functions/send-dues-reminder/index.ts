@@ -7,10 +7,11 @@
 // 14 days (members.last_reminder_at), so a click-happy coach or a stolen
 // session can't burn the email quota.
 //
-// Sends through Brevo's transactional API (BREVO_API_KEY secret), from
+// Sends through Resend (RESEND_API_KEY secret), from
 // noreply@tatamistudio.net (domain verified in Brevo).
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import { sendMail } from '../_shared/mail.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const BEHIND_DAYS = 90
@@ -78,8 +79,7 @@ Deno.serve(async (req) => {
   if (behindDays < BEHIND_DAYS) return json({ error: 'not_behind' }, 409, cors)
 
   const { data: club } = await admin.from('clubs').select('name').eq('id', member.club_id).single()
-  const apiKey = Deno.env.get('BREVO_API_KEY')
-  if (!apiKey) return json({ error: 'email_not_configured' }, 503, cors)
+  if (!Deno.env.get('RESEND_API_KEY')) return json({ error: 'email_not_configured' }, 503, cors)
 
   const name = escapeHtml(member.guardian_first_name || member.full_name.split(' ')[0])
   const student = escapeHtml(member.full_name)
@@ -92,20 +92,13 @@ Deno.serve(async (req) => {
   <p style="color:#8a8275;font-size:12px;margin-top:24px">Изпратено чрез Tatami Studio · tatamistudio.net</p>
 </div>`
 
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({
-      sender: { name: club?.name ?? 'Tatami Studio', email: 'noreply@tatamistudio.net' },
-      to: [{ email: to }],
-      subject: `${club?.name ?? 'Клуб'}: такса за ${member.full_name}`,
-      htmlContent: html,
-    }),
+  const ok = await sendMail({
+    fromName: club?.name ?? 'Tatami Studio',
+    to,
+    subject: `${club?.name ?? 'Клуб'}: такса за ${member.full_name}`,
+    html,
   })
-  if (!res.ok) {
-    console.error('Brevo error', res.status, await res.text())
-    return json({ error: 'send_failed' }, 502, cors)
-  }
+  if (!ok) return json({ error: 'send_failed' }, 502, cors)
 
   await admin.from('members').update({ last_reminder_at: new Date().toISOString() }).eq('id', member.id)
   return json({ sent: true, to }, 200, cors)

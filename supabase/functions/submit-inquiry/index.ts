@@ -6,6 +6,7 @@
 // A signed-in caller still gets the order on their account.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
+import { FOUNDERS, escapeHtml, sendMail } from '../_shared/mail.ts'
 import { allow, clientIp } from '../_shared/rateLimit.ts'
 
 function json(body: unknown, status: number, cors: Record<string, string>) {
@@ -115,5 +116,33 @@ Deno.serve(async (req) => {
     terms_accepted_at: new Date().toISOString(),
   })
   if (error) return json({ error: error.message }, 500, cors)
+
+  // Tell us, and confirm to the club. A failed email never fails the inquiry.
+  const rows = [
+    ['Клуб', club_name],
+    ['Град', str(body.city, 80)],
+    ['Контакт', contact_name],
+    ['Имейл', email],
+    ['Телефон', str(body.phone, 40)],
+    ['План', plan],
+    ['Ученици', student_count],
+    ['Домейн', domain_option === 'subdomain' ? 'поддомейн' : str(body.domain, 120)],
+    ['Бележки', notes],
+  ].filter(([, v]) => v !== null && v !== undefined && v !== '')
+  const table = rows.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#6a6150">${k}</td><td style="padding:4px 0">${escapeHtml(String(v))}</td></tr>`).join('')
+  await Promise.allSettled([
+    sendMail({
+      to: FOUNDERS,
+      replyTo: email,
+      subject: `Ново запитване: ${club_name ?? contact_name ?? email}`,
+      html: `<div style="font-family:Arial,sans-serif;color:#1f1b16"><h2>Ново запитване от tatamistudio.net</h2><table>${table}</table><p style="color:#6a6150">Отговори директно на този имейл. Запитването е и в Hub → Поръчки.</p></div>`,
+    }),
+    sendMail({
+      to: email,
+      replyTo: FOUNDERS[0],
+      subject: 'Получихме запитването ти · Tatami Studio',
+      html: `<div style="font-family:Arial,sans-serif;color:#1f1b16;max-width:520px"><h2>Благодарим${contact_name ? ', ' + escapeHtml(String(contact_name).split(' ')[0]) : ''}!</h2><p>Получихме запитването за ${escapeHtml(String(club_name ?? 'клуба'))}. Ще ти се обадим или пишем до 1 работен ден.</p><p>Междувременно можеш да разгледаш примерния клуб: <a href="https://app.tatamistudio.net/kime">app.tatamistudio.net/kime</a></p><p>Поздрави,<br>Tatami Studio</p><p style="color:#6a6150;font-size:12px">tatamistudio.net · hristo@varbanov.eu · deividantonov@gmail.com</p></div>`,
+    }),
+  ])
   return json({ ok: true }, 200, cors)
 })

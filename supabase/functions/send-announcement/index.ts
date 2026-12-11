@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: `${clubName} <onboarding@resend.dev>`,
+          from: `${clubName.replace(/[<>"]/g, '')} <noreply@tatamistudio.net>`,
           to: recipient.email,
           subject: announcement.title,
           text: `${announcement.body_bg}\n\n---\nВъпроси? Свържете се с треньора си.`,
