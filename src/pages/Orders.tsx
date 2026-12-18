@@ -32,12 +32,12 @@ const DOMAIN_LABEL: Record<Order['domain_option'], string> = {
 
 // Plan ladder (VAT included). Quoted plans show the starting price.
 const PLAN_INFO: Record<Order['plan'], { label: string; monthly: number }> = {
-  site: { label: 'Сайт · 150 € + 35 €/mo', monthly: 35 },
-  club: { label: 'Сайт + приложение · 250 € + 60 €/mo', monthly: 60 },
+  site: { label: 'Сайт · 200 € + 35 €/mo', monthly: 35 },
+  club: { label: 'Сайт + приложение · 65 €/mo, без изработка', monthly: 65 },
   club_pro: { label: 'Клуб Pro (old) · 500 € + 129 €/mo', monthly: 129 },
-  app: { label: 'Само приложение · 200 € + 50 €/mo', monthly: 50 },
-  store: { label: 'Онлайн магазин · quote (from 800 € + 79 €/mo)', monthly: 79 },
-  custom: { label: 'Custom система · quote (from 1500 € + 149 €/mo)', monthly: 149 },
+  app: { label: 'Само приложение · 50 €/mo, без изработка', monthly: 50 },
+  store: { label: 'Онлайн магазин (old) · по договаряне', monthly: 0 },
+  custom: { label: 'Custom · по договаряне', monthly: 0 },
 }
 
 const FILTERS = ['active', 'all'] as const
