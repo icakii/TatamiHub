@@ -13,6 +13,8 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { allow, clientIp } from '../_shared/rateLimit.ts'
 
 const LEGAL_VERSION = '2026-11-19'
+// Clubs with their own privacy wording (keep in step with the app's src/legal/clubLegal.ts).
+const CLUB_LEGAL_VERSION: Record<string, string> = { spartak: '2026-12-18' }
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE = /^\+?[0-9 ()-]{6,20}$/
 
@@ -245,7 +247,7 @@ Deno.serve(async (req) => {
       {
         user_id: userId,
         club_id: clubId,
-        version: LEGAL_VERSION,
+        version: CLUB_LEGAL_VERSION[club.slug] ?? LEGAL_VERSION,
         as_guardian: role === 'parent',
         // Which version of the club's rules was accepted (null = the standard text).
         club_terms_at: club.member_terms_updated_at ?? null,
