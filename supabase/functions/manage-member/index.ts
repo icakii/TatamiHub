@@ -1,17 +1,17 @@
-// Two things a club does from its own admin panel (2026-12-21):
+// Two things a club does from its own admin panel (2026-12-21, opened up to
+// every coach on 2026-12-22):
 //
-// remove   - a coach/owner removes a student who left. Deletes the member
-//            row (attendance, payments, grades, entries cascade), their
+// remove   - a coach/owner removes a student or a coach who left. Deletes the
+//            member row (attendance, payments, grades, entries cascade), their
 //            photos, and the login too if nothing else uses it.
-// set_role - the owner makes a member a coach, or takes coach rights away.
+// set_role - a coach/owner makes a member a coach, or takes coach rights away.
 //
 // Guard rails:
-// - remove: caller is staff of the club (or a platform admin); the target is
-//   a student of THIS club and not the caller.
-// - set_role: caller is the club's owner (or a platform admin); the target is
-//   in this club, is not the owner and not the caller, has their own login
-//   (not a child profile on a parent's login), and that login has no other
-//   profiles in the club, so the role cannot leak to a family.
+// - caller is staff of the club (owner or coach) or a platform admin.
+// - the target is in THIS club, is not the owner and not the caller.
+// - set_role coach: the target has their own login (not a child profile on a
+//   parent's login), and that login has no other profiles in the club, so
+//   the role cannot leak to a family.
 // - nobody can touch a platform admin; rate limited per caller.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
@@ -54,10 +54,8 @@ Deno.serve(async (req) => {
     admin.from('members').select('id, role').eq('club_id', clubId).eq('user_id', caller.id),
   ])
   const callerRoles = new Set((callerRows ?? []).map((r) => r.role))
-  const isOwner = callerRoles.has('owner')
-  const isStaff = isOwner || callerRoles.has('coach')
+  const isStaff = callerRoles.has('owner') || callerRoles.has('coach')
   if (!isPlatformAdmin && !isStaff) return json({ error: 'forbidden' }, 403, cors)
-  if (action === 'set_role' && !isPlatformAdmin && !isOwner) return json({ error: 'owner_only' }, 403, cors)
 
   if (!(await allow(admin, `manage-member:${caller.id}`, 40, 3600))) return json({ error: 'rate_limited' }, 429, cors)
 
@@ -89,8 +87,8 @@ Deno.serve(async (req) => {
     return json({ ok: true, role }, 200, cors)
   }
 
-  // remove: students only. A coach is first made a student by the owner.
-  if (member.role !== 'student') return json({ error: 'not_student' }, 403, cors)
+  // remove: students and coaches (the owner was turned away above).
+  if (member.role !== 'student' && member.role !== 'coach') return json({ error: 'forbidden' }, 403, cors)
 
   const folder = `${clubId}/${member.id}`
   const { data: files } = await admin.storage.from('member-photos').list(folder, { limit: 100 })
