@@ -1,9 +1,10 @@
 # Supabase project setup
 
 This folder holds the SQL and Edge Functions for the one shared Supabase
-project used by both `TatamiHub` and `KimeClub`. Steps 1-5 need no tooling —
-paste straight into the dashboard's SQL Editor. Step 6 (the Edge Function)
-needs the Supabase CLI, since it deploys code rather than SQL.
+project used by all four Tatami repos (`TatamiHub`, `TatamiApp`, `KimeClub` and
+`Tatami`). Steps 1-5 need no tooling — paste straight into the dashboard's
+SQL Editor. Steps 6 and 7 (the Edge Functions) need the Supabase CLI, since
+they deploy code rather than SQL.
 
 ## 1. Create the project
 
@@ -17,15 +18,7 @@ Never copy the `service_role` key into either app's `.env` — that key bypasses
 
 ## 2. Run the migrations
 
-Open **SQL Editor** in the dashboard, and run these files in this exact order (paste contents, click Run):
-
-1. `migrations/0001_schema.sql` — all tables
-2. `migrations/0002_functions.sql` — `is_platform_admin()`, `member_role()`, `is_club_staff()`
-3. `migrations/0003_rls.sql` — enables RLS and creates every policy
-4. `migrations/0004_drop_self_claim.sql` — removes the invite-code/email self-claim functions and column. There's no public self-registration.
-5. `migrations/0005_guardian_info_and_lockdown.sql` — adds optional guardian/parent contact fields to `members`, and locks member writes down to platform admins only. Club staff can still read their own club's members (including guardian info); adding/editing members happens from TatamiHub, not the club site — a coach who wants a change calls/texts us.
-6. `migrations/0006_platform_billing.sql` — adds an optional discounted first-month price alongside the standard monthly price on `club_billing`.
-7. `migrations/0007_groups.sql` — adds a `groups` table (free-text name/description, e.g. by age or skill level) plus `group_id` on `members` and `classes`. Also locks `classes`/`class_notices` writes down to platform admins only, same rule as members — the schedule is Hub-managed now too.
+Open **SQL Editor** in the dashboard and run every file in `migrations/` in numeric order, from `0001_schema.sql` to the highest number (paste contents, click Run). Each file starts with a comment saying what it changes. Never skip one or change the order: later files build on earlier ones.
 
 ## 3. Load the demo data (optional but recommended)
 
@@ -51,10 +44,12 @@ insert into platform_admins (user_id) values ('YOUR-AUTH-USER-UUID');
 
 ## 6. Deploy the account-creation Edge Function
 
-Students never self-register. A coach/owner creates each login from the
-admin panel, which calls `functions/create-member-account`. That function
-needs the `service_role` key to create another person's login, so it has to
-run on Supabase's servers, not in the browser — deploying it needs the CLI:
+A coach or owner can create a login for a member from the admin panel,
+which calls `functions/create-member-account`. Students and parents can also
+register themselves in the app with their club's join code
+(`functions/register-with-code`, added in migration 0039). Both need the
+`service_role` key to create a login, so they have to run on Supabase's
+servers, not in the browser — deploying them needs the CLI:
 
 No install needed — `npx` runs it on demand:
 
@@ -62,7 +57,11 @@ No install needed — `npx` runs it on demand:
 npx supabase login
 npx supabase link --project-ref <your-project-ref>   # found in the dashboard URL, e.g. oosgutqxpnvkfslxatyx
 npx supabase functions deploy create-member-account
+npx supabase functions deploy register-with-code
 ```
+
+The other folders in `functions/` deploy the same way, one command per
+function name.
 
 Supabase automatically gives every Edge Function `SUPABASE_URL`,
 `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` as environment variables.
